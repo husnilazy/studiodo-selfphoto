@@ -7,6 +7,7 @@ export type Shift = {
   closed_by: number | null; closer: string | null; closed_at: string | null;
   expected_cash: number | null; counted_cash: number | null; difference: number | null;
   sales_cash: number | null; sales_qris: number | null; sales_transfer: number | null; cash_out: number | null; cash_in: number | null; close_note: string;
+  moved_cash: number; // dipindah ke Kas Usaha saat ditutup
 };
 
 const SELECT = `select s.*, u.name as opener, c.name as closer from shifts s
@@ -42,13 +43,19 @@ export async function assertDrawerHas(q: Q, sh: { id: number; opening_cash: numb
   }
 }
 
-export async function lastClosingCash(): Promise<number> {
-  // Saldo akun Kas di buku: sudah memperhitungkan prive/setor bank/pengeluaran di luar shift.
-  const [r] = await rootQ<{ b: number }>(
+/** Kas Laci = uang di laci kasir; Kas Usaha = uang usaha yang sudah dikeluarkan dari laci (brankas/dipegang pemilik). */
+export const DRAWER = "1101";
+export const BUSINESS_CASH = "1104";
+
+export async function cashBalance(code: string, q: Q = rootQ): Promise<number> {
+  const [r] = await q<{ b: number }>(
     `select coalesce(sum(l.debit - l.credit),0) as b from journal_lines l join journals j on j.id = l.journal_id
-      join accounts a on a.id = l.account_id where a.code = '1101' and not j.voided`);
-  return Math.max(0, Number(r?.b ?? 0));
+      join accounts a on a.id = l.account_id where a.code = $1 and not j.voided`, [code]);
+  return Number(r?.b ?? 0);
 }
+
+/** Saldo Kas Laci di buku = uang yang ditinggal di laci (setelah prive/setor/pengeluaran di luar shift). */
+export const lastClosingCash = async () => Math.max(0, await cashBalance(DRAWER));
 
 /**
  * Uang laci (akun Kas 1101) bergerak saat shift berjalan — pengeluaran tunai, prive, setor ke bank, dll.

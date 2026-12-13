@@ -24,7 +24,7 @@ export async function ExpenseForm() {
         </select>
       </Field>
       <Field label="Dibayar dari">
-        <select name="paid_from" className="input" required>
+        <select name="paid_from" className="input" required defaultValue={cash.find((c) => c.code === "1104")?.id}>
           {cash.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </Field>
@@ -43,7 +43,7 @@ export async function CashTxnForm() {
         <select name="type" className="input" required defaultValue="modal">
           <option value="modal">Setoran modal / saldo awal</option>
           <option value="prive">Prive (penarikan pemilik)</option>
-          <option value="transfer">Transfer antar kas (kas ↔ bank ↔ QRIS)</option>
+          <option value="transfer">Transfer antar kas (laci ↔ usaha ↔ bank ↔ QRIS)</option>
           <option value="income">Pendapatan lain-lain</option>
           <option value="loan_in">Terima pinjaman</option>
           <option value="loan_pay">Bayar pinjaman</option>

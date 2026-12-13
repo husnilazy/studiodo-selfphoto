@@ -1,7 +1,7 @@
 // Skema database STUDIODO Kasir (PostgreSQL / Neon). Idempotent: aman dijalankan berulang.
 // Semua nilai uang disimpan sebagai bigint rupiah (tanpa desimal).
 // NAIKKAN versi ini setiap kali SCHEMA diubah agar database yang sudah ada ikut ter-upgrade.
-export const SCHEMA_VERSION = "2026-12-13.1";
+export const SCHEMA_VERSION = "2026-12-13.2";
 
 export const SCHEMA = `
 create table if not exists users (
@@ -410,6 +410,8 @@ create table if not exists shifts (
   diff_journal_id int references journals(id)
 );
 create unique index if not exists shifts_one_open_idx on shifts ((true)) where closed_at is null;
+-- Uang laci yang dipindah ke Kas Usaha saat tutup shift (sisanya tinggal di laci).
+alter table shifts add column if not exists moved_cash bigint not null default 0;
 alter table shifts enable row level security;
 create table if not exists shift_moves (
   id serial primary key,
@@ -460,6 +462,12 @@ insert into accounts (code, name, type, subtype, cf_category, is_system, sort) v
  ('5110','Selisih Kas','expense','opex','operating',true,59),
  ('5190','Beban Penyusutan','expense','depr','operating',true,60)
 on conflict (code) do nothing;
+
+-- Laci kasir dan kas usaha dipisah: 1101 = uang di laci, 1104 = uang usaha di luar laci (brankas/pemilik).
+insert into accounts (code, name, type, subtype, cf_category, is_system, sort) values
+ ('1104','Kas Usaha','asset','cash',null,true,1)
+on conflict (code) do nothing;
+update accounts set name = 'Kas Laci' where code = '1101' and name = 'Kas';
 
 -- Galeri customer: halaman publik per customer (berbasis token), favorit & ulasan dari customer
 alter table customers add column if not exists gallery_token text;

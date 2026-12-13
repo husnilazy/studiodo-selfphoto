@@ -43,6 +43,8 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
         {closed && <>
           <Row k="Uang fisik dihitung" v={rupiah(Number(s.counted_cash))} bold />
           <Row k="Selisih" v={Number(s.difference) === 0 ? "Pas" : rupiah(Number(s.difference))} bold tone={Number(s.difference) === 0 ? "ok" : "warn"} />
+          <Row k="Dipindah ke Kas Usaha" v={rupiah(Number(s.moved_cash))} />
+          <Row k="Disisakan di laci" v={rupiah(Number(s.counted_cash) - Number(s.moved_cash))} bold />
           {s.close_note && <p className="pt-1 text-xs text-muted">Catatan: {s.close_note}</p>}
         </>}
         <div className="my-3 border-t border-line" />

@@ -1,23 +1,26 @@
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import Sheet from "@/components/Sheet";
+import { ExpenseForm } from "@/components/FinanceForms";
 import { Badge, PageHeader, Stat } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { fmtDateTime, rupiah } from "@/lib/format";
-import { getOpenShift, lastClosingCash, shiftTotals, type Shift } from "@/lib/shift";
+import { BUSINESS_CASH, cashBalance, getOpenShift, lastClosingCash, shiftTotals, type Shift } from "@/lib/shift";
 import { AddCashForm, CloseShiftForm, OpenShiftForm, ShiftExpenseForm } from "./ShiftForms";
 
 export const metadata = { title: "Shift Kasir" };
 
 export default async function ShiftPage() {
-  await requireUser();
+  const me = await requireUser();
+  const boss = me.role !== "kasir";
   const open = await getOpenShift();
-  const [history, cats, last] = await Promise.all([
+  const [history, cats, last, business] = await Promise.all([
     q<Shift>(`select s.*, u.name as opener, c.name as closer from shifts s left join users u on u.id = s.opened_by left join users c on c.id = s.closed_by
                where s.closed_at is not null order by s.closed_at desc limit 30`),
     q<{ id: number; name: string }>("select id, name from accounts where type = 'expense' and active and code <> '5190' order by code"),
     lastClosingCash(),
+    cashBalance(BUSINESS_CASH),
   ]);
   const t = open ? await shiftTotals(open.id, Number(open.opening_cash)) : null;
   const moves = open ? await q<{ id: number; amount: number; kind: string; note: string; created_at: string }>("select id, amount, kind, note, created_at from shift_moves where shift_id = $1 and not voided order by id desc", [open.id]) : [];
@@ -26,13 +29,23 @@ export default async function ShiftPage() {
     <>
       <PageHeader title="Shift Kasir" subtitle="Buka & tutup laci kas. Semua uang tunai, QRIS, dan transfer tercatat per shift." />
 
+      {boss && (
+        <div className="card anim-rise mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <p className="text-xs font-semibold text-muted">Kas Usaha (uang di luar laci)</p>
+            <p className={`font-display tnum text-lg font-bold ${business < 0 ? "text-bad" : ""}`}>{rupiah(business)}</p>
+          </div>
+          <Sheet title="Pengeluaran" trigger={<button className="btn"><Icon name="wallet" className="size-4" /> Catat Pengeluaran</button>}><ExpenseForm /></Sheet>
+        </div>
+      )}
+
       {!open || !t ? (
         <div className="card anim-rise mb-6 flex flex-col items-center gap-3 px-6 py-10 text-center">
           <span className="grid size-14 place-items-center rounded-2xl bg-warnsoft text-warn"><Icon name="lock" className="size-7" /></span>
           <p className="font-display text-lg font-semibold">Shift belum dibuka</p>
           <p className="max-w-sm text-sm text-muted">Transaksi pembayaran baru hanya bisa dicatat setelah shift dibuka. Hitung uang kembalian di laci, lalu buka shift.</p>
           <Sheet title="Buka Shift" trigger={<button className="btn btn-primary"><Icon name="clock" className="size-4" /> Buka Shift</button>}>
-            <OpenShiftForm suggested={last} />
+            <OpenShiftForm suggested={last} businessCash={business} canMove={boss} />
           </Sheet>
         </div>
       ) : (
@@ -50,7 +63,7 @@ export default async function ShiftPage() {
                 <ShiftExpenseForm cats={cats} inDrawer={t.expected} />
               </Sheet>
               <Sheet title="Tutup Shift" trigger={<button className="btn btn-primary"><Icon name="lock" className="size-4" /> Tutup Shift</button>}>
-                <CloseShiftForm expected={t.expected} />
+                <CloseShiftForm expected={t.expected} openingCash={Number(open.opening_cash)} />
               </Sheet>
             </div>
           </div>
