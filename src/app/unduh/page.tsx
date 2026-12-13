@@ -34,7 +34,7 @@ const STEPS: { title: string; body: React.ReactNode }[] = [
   },
   {
     title: "Sambungkan kamera",
-    body: <>Colok kamera lewat USB dan nyalakan. Hanya satu program yang boleh memegang kamera: untuk memotret dari aplikasi, tutup EOS Utility, Imaging Edge, dan Lightroom. Bila tetap memakai EOS Utility atau Imaging Edge, arahkan folder simpannya ke folder <code>_masuk</code> milik aplikasi.</>,
+    body: <>Colok kamera lewat USB dan nyalakan. Hanya satu program yang boleh memegang kamera: untuk memotret dari aplikasi, tutup EOS Utility, Imaging Edge, dan Lightroom. Bila tetap memakai EOS Utility atau Imaging Edge, arahkan folder simpannya ke folder <code>_masuk</code> milik aplikasi, lalu di bagian Live View pilih sumber selain <b>Bridge kamera</b>.</>,
   },
 ];
 
