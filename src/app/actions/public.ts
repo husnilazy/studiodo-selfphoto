@@ -1,7 +1,6 @@
 "use server";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { q, tx } from "@/lib/db";
 import { signToken } from "@/lib/auth";
 import { checkConflict, genCode } from "@/lib/bookingUtils";

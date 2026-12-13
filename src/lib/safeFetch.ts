@@ -1,20 +1,20 @@
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { BlockList, isIP } from "node:net";
 
-/** True for loopback, private, link-local, CGNAT, multicast and other non-public addresses (IPv4 and IPv6, incl. IPv4-mapped). */
+// Loopback, private, link-local, CGNAT, multicast and other non-public ranges. BlockList also matches the IPv4 rules against
+// IPv4-mapped IPv6 in any spelling ([::ffff:127.0.0.1] is rewritten by the URL parser to [::ffff:7f00:1]).
+const blocked = new BlockList();
+for (const [net, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
+  ["192.0.0.0", 16], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3]] as const) blocked.addSubnet(net, bits, "ipv4");
+// ::/96 (incl. :: and ::1), NAT64, 6to4, unique-local, link/site-local, multicast.
+for (const [net, bits] of [["::", 96], ["64:ff9b::", 96], ["64:ff9b:1::", 48], ["2002::", 16], ["fc00::", 7], ["fe80::", 10], ["fec0::", 10], ["ff00::", 8]] as const)
+  blocked.addSubnet(net, bits, "ipv6");
+
+/** True for any address that is not a public one, and for anything that is not an IP at all. */
 export function isPrivateIp(ip: string): boolean {
-  let a = ip.toLowerCase().replace(/^\[|\]$/g, "");
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(a);
-  if (mapped) a = mapped[1];
-  if (isIP(a) === 4) {
-    const [p, q] = a.split(".").map(Number);
-    return p === 0 || p === 10 || p === 127 || p >= 224 || (p === 100 && q >= 64 && q <= 127) || (p === 169 && q === 254)
-      || (p === 172 && q >= 16 && q <= 31) || (p === 192 && q === 168) || (p === 192 && q === 0) || (p === 198 && (q === 18 || q === 19));
-  }
-  if (isIP(a) === 6) {
-    return a === "::" || a === "::1" || a.startsWith("fc") || a.startsWith("fd") || /^fe[89ab]/.test(a) || a.startsWith("ff") || a.startsWith("64:ff9b");
-  }
-  return true; // not an IP at all: refuse
+  const a = ip.replace(/^\[|\]$/g, "");
+  const family = isIP(a);
+  return !family || blocked.check(a, family === 4 ? "ipv4" : "ipv6");
 }
 
 async function assertPublicHttps(u: URL) {
