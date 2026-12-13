@@ -9,8 +9,12 @@ export type Q = <T = any>(sql: string, params?: any[]) => Promise<T[]>;
 type Engine = {
   q: Q;
   tx: <T>(fn: (q: Q) => Promise<T>) => Promise<T>;
-  exec: (sql: string) => Promise<void>;
+  /** Jalankan skema + catat versinya, dijaga agar hanya satu server yang melakukannya pada satu waktu. */
+  migrate: () => Promise<void>;
 };
+
+const SET_VERSION = "insert into settings (key, value) values ('schema_v', $1::jsonb) on conflict (key) do update set value = excluded.value";
+const GET_VERSION = "select value from settings where key = 'schema_v'";
 
 const g = globalThis as unknown as { __db?: Promise<Engine> };
 
@@ -31,8 +35,26 @@ async function createPg(url: string): Promise<Engine> {
   const q: Q = async (sql, params) => (await pool.query(sql, params)).rows;
   return {
     q,
-    exec: async (sql) => {
-      await pool.query(sql);
+    migrate: async () => {
+      const c = await pool.connect();
+      try {
+        await c.query("begin");
+        // Server lain yang sedang memperbarui ditunggu dulu (kunci lepas saat commit/rollback), lalu versinya dicek ulang.
+        // Tanpa ini dua server yang baru menyala menjalankan skema bersamaan dan salah satunya gagal karena deadlock.
+        await c.query("select pg_advisory_xact_lock(7000, 0)");
+        const exists = (await c.query("select to_regclass('settings') is not null as ok")).rows[0].ok;
+        const done = exists && (await c.query(GET_VERSION)).rows[0]?.value === SCHEMA_VERSION;
+        if (!done) {
+          await c.query(SCHEMA);
+          await c.query(SET_VERSION, [JSON.stringify(SCHEMA_VERSION)]);
+        }
+        await c.query("commit");
+      } catch (e) {
+        await c.query("rollback").catch(() => {});
+        throw e;
+      } finally {
+        c.release();
+      }
     },
     tx: async (fn) => {
       const c = await pool.connect();
@@ -65,8 +87,10 @@ async function createLite(): Promise<Engine> {
   const q: Q = async (sql, params) => (await db.query(sql, params)).rows as any[];
   return {
     q,
-    exec: async (sql) => {
-      await db.exec(sql);
+    // PGlite hanya satu proses, jadi tidak perlu dikunci.
+    migrate: async () => {
+      await db.exec(SCHEMA);
+      await q(SET_VERSION, [JSON.stringify(SCHEMA_VERSION)]);
     },
     tx: (fn) => db.transaction((t) => fn(async (sql, params) => (await t.query(sql, params)).rows as any[])),
   };
@@ -78,13 +102,10 @@ async function boot(): Promise<Engine> {
   // Skema idempotent, tapi hanya dijalankan bila versinya berubah (1 query saat cold start, bukan puluhan).
   let current = false;
   try {
-    const r = await e.q<{ value: string }>("select value from settings where key = 'schema_v'");
+    const r = await e.q<{ value: string }>(GET_VERSION);
     current = r[0]?.value === SCHEMA_VERSION;
   } catch { /* tabel belum ada: database baru */ }
-  if (!current) {
-    await e.exec(SCHEMA);
-    await e.q("insert into settings (key, value) values ('schema_v', $1::jsonb) on conflict (key) do update set value = excluded.value", [JSON.stringify(SCHEMA_VERSION)]);
-  }
+  if (!current) await e.migrate();
   return e;
 }
 
