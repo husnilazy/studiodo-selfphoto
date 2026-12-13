@@ -5,7 +5,9 @@ import { Badge, Field, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { getStudio } from "@/lib/data";
-import { ROLE_LABEL } from "@/lib/format";
+import { fmtDateTime, ROLE_LABEL } from "@/lib/format";
+import { studioAppInfo } from "@/lib/studioApp";
+import StudioAppSettings from "./StudioAppSettings";
 import { saveStudio, saveUser } from "@/app/actions/settings";
 import DriveSettings from "./DriveSettings";
 import OnlineSettings from "./OnlineSettings";
@@ -17,7 +19,7 @@ type U = { id: number; name: string; role: string; active: boolean };
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ drive?: string; msg?: string }> }) {
   const sp = await searchParams;
   const me = await requireUser(["owner"]);
-  const [studio, users] = await Promise.all([getStudio(), q<U>("select id, name, role, active from users order by active desc, case role when 'owner' then 0 when 'admin' then 1 else 2 end, name")]);
+  const [studio, appInfo, users] = await Promise.all([getStudio(), studioAppInfo(), q<U>("select id, name, role, active from users order by active desc, case role when 'owner' then 0 when 'admin' then 1 else 2 end, name")]);
 
   return (
     <>
@@ -67,6 +69,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </section>
         <OnlineSettings />
         <DriveSettings status={sp.drive} msg={sp.msg} />
+        <StudioAppSettings createdAt={appInfo ? fmtDateTime(appInfo.createdAt) : null} />
       </div>
     </>
   );

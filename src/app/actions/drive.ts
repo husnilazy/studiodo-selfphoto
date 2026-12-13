@@ -4,23 +4,15 @@ import { q } from "@/lib/db";
 import { actionUser } from "@/lib/auth";
 import { safe } from "@/lib/action";
 import {
-  appOrigin, bookingFolder, clearConfig, createUploadSession, customerFolder, fileInfo, folderLink, shareAnyone,
+  appOrigin, clearConfig, createUploadSession, folderLink, shareAnyone,
 } from "@/lib/gdrive";
+import { recordDriveFile, resolveFolder, type DriveTarget } from "@/lib/driveFiles";
 import type { ActionState } from "@/components/ActionForm";
 
 const MAX_BYTES = 5 * 1024 * 1024 * 1024; // 5 GB per file
 const KINDS = ["foto_asli", "foto_edit", "video", "album", "lainnya"];
 
-type Target = { customerId: number; bookingId: number | null };
-
-async function resolveFolder(t: Target) {
-  if (t.bookingId) {
-    const b = await bookingFolder(t.bookingId);
-    if (b.customerId !== t.customerId) throw new Error("Booking tidak cocok dengan customer.");
-    return b.id;
-  }
-  return customerFolder(t.customerId);
-}
+type Target = DriveTarget;
 
 /** Langkah 1: siapkan folder + sesi upload; browser lalu mengunggah langsung ke Google. */
 export async function startDriveUpload(t: Target, name: string, mime: string, size: number): Promise<{ ok: true; sessionUrl: string } | { ok: false; error: string }> {
@@ -40,18 +32,7 @@ export async function finishDriveUpload(t: Target, fileId: string, kind: string)
   try {
     const user = await actionUser();
     if (!KINDS.includes(kind)) throw new Error("Jenis file tidak valid.");
-    const folder = await resolveFolder(t);
-    const info = await fileInfo(fileId);
-    if (!info.parents?.includes(folder)) throw new Error("File tidak berada di folder yang benar.");
-    await shareAnyone(fileId);
-    const status = kind === "foto_asli" || kind === "lainnya" ? "proses" : "siap";
-    await q(
-      `insert into customer_files (customer_id, booking_id, title, url, kind, status, drive_file_id, mime, created_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [t.customerId, t.bookingId, info.name, info.webViewLink ?? `https://drive.google.com/file/d/${fileId}/view`, kind, status, fileId, info.mimeType ?? "", user.id]);
-    revalidatePath("/file");
-    revalidatePath(`/customer/${t.customerId}`);
-    if (t.bookingId) revalidatePath(`/booking/${t.bookingId}`);
+    await recordDriveFile(t, fileId, kind, kind === "foto_asli" || kind === "lainnya" ? "proses" : "siap", user.id);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Gagal menyimpan file." };

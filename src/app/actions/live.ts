@@ -1,9 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { q, tx } from "@/lib/db";
+import { q } from "@/lib/db";
 import { actionUser } from "@/lib/auth";
 import { safe } from "@/lib/action";
-import { checkConflict } from "@/lib/bookingUtils";
+import { extendBooking, finishBooking, startBooking } from "@/lib/sessionStatus";
 import type { ActionState } from "@/components/ActionForm";
 
 const touch = (id: number) => { revalidatePath("/live"); revalidatePath("/dashboard"); revalidatePath(`/booking/${id}`); revalidatePath("/booking"); };
@@ -12,11 +12,7 @@ const touch = (id: number) => { revalidatePath("/live"); revalidatePath("/dashbo
 export async function startSession(id: number, _p: ActionState, _fd: FormData) {
   return safe(async () => {
     await actionUser();
-    const r = await q(
-      `update bookings set started_at = now(), finished_at = null,
-              status = case when status = 'pending' then 'confirmed' else status end
-        where id = $1 and status in ('pending','confirmed','done') returning id`, [id]);
-    if (!r.length) throw new Error("Booking tidak bisa dimulai (sudah dibatalkan atau tidak ditemukan).");
+    await startBooking(id);
     touch(id);
   });
 }
@@ -25,14 +21,7 @@ export async function startSession(id: number, _p: ActionState, _fd: FormData) {
 export async function extendSession(id: number, minutes: number, _p: ActionState, _fd: FormData) {
   return safe(async () => {
     await actionUser();
-    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 120) throw new Error("Durasi tambahan tidak valid.");
-    await tx(async (t) => {
-      const [b] = await t<{ room_id: number | null; start_at: string; end_at: string }>("select room_id, start_at, end_at from bookings where id = $1 for update", [id]);
-      if (!b) throw new Error("Booking tidak ditemukan.");
-      const end = new Date(new Date(b.end_at).getTime() + minutes * 60000);
-      await checkConflict(t, b.room_id, new Date(b.start_at), end, id);
-      await t("update bookings set end_at = $1 where id = $2", [end.toISOString(), id]);
-    });
+    await extendBooking(id, minutes);
     touch(id);
   });
 }
@@ -40,10 +29,7 @@ export async function extendSession(id: number, minutes: number, _p: ActionState
 export async function finishSession(id: number, _p: ActionState, _fd: FormData) {
   return safe(async () => {
     await actionUser();
-    const r = await q(
-      `update bookings set finished_at = now(), status = 'done'
-        where id = $1 and status in ('pending','confirmed','done') returning id`, [id]);
-    if (!r.length) throw new Error("Booking tidak ditemukan atau sudah dibatalkan.");
+    await finishBooking(id);
     touch(id);
   });
 }
