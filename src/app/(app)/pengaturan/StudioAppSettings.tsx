@@ -1,6 +1,8 @@
 "use client";
+import Link from "next/link";
 import { useActionState } from "react";
 import { createAppToken, revokeAppToken } from "@/app/actions/studioApp";
+import Icon from "@/components/Icon";
 
 export default function StudioAppSettings({ createdAt }: { createdAt: string | null }) {
   const [made, create, creating] = useActionState(createAppToken, null);
@@ -10,6 +12,11 @@ export default function StudioAppSettings({ createdAt }: { createdAt: string | n
     <section className="card anim-rise p-4 sm:p-5 lg:col-span-2">
       <h2 className="font-display mb-1 font-semibold">Aplikasi SELF STUDIODO (Windows)</h2>
       <p className="mb-3 text-sm text-muted">Token ini memberi aplikasi di PC studio akses ke jadwal hari ini, data customer, status Sesi Live, upload foto ke Google Drive, dan link galeri customer. Data keuangan tidak bisa dibuka.</p>
+      <p className="mb-3 text-sm">
+        <Link href="/unduh" className="inline-flex items-center gap-1.5 font-semibold text-accent hover:underline">
+          <Icon name="download" className="size-4" /> Unduh aplikasi &amp; cara pasang
+        </Link>
+      </p>
       {made?.token && createdAt && (
         <div className="mb-3 rounded-xl bg-oksoft p-3 text-sm">
           <p className="font-semibold text-ok">Salin sekarang, token tidak ditampilkan lagi:</p>
