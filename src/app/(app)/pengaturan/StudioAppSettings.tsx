@@ -22,6 +22,9 @@ export default function StudioAppSettings({ devices, branches, rooms }: { device
         <Link href="/unduh" className="inline-flex items-center gap-1.5 font-semibold text-accent hover:underline">
           <Icon name="download" className="size-4" /> Unduh aplikasi &amp; cara pasang
         </Link>
+        <Link href="/pengaturan/stasiun" className="ml-4 inline-flex items-center gap-1.5 font-semibold text-accent hover:underline">
+          <Icon name="download" className="size-4" /> STUDIODO Stasiun (satu PC, banyak layar)
+        </Link>
       </p>
 
       <h3 className="mb-1 text-sm font-bold">Komputer studio</h3>
