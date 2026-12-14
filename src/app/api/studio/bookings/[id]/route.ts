@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { extendBooking, finishBooking, startBooking } from "@/lib/sessionStatus";
-import { studioDenied, studioJson } from "@/lib/studioApp";
+import { studioAuth, studioJson } from "@/lib/studioApp";
 
 export const dynamic = "force-dynamic";
 
@@ -13,14 +13,14 @@ function eventTime(value: unknown) {
 
 /** Mulai / selesai / tambah waktu sesi, sama seperti tombol di papan Sesi Live. */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const denied = await studioDenied(req);
-  if (denied) return denied;
+  const device = await studioAuth(req);
+  if (device instanceof Response) return device;
   const id = Number((await ctx.params).id);
   if (!Number.isInteger(id) || id <= 0) return studioJson({ error: "Booking tidak valid." }, 400);
-  const body = (await req.json().catch(() => ({}))) as { action?: string; at?: string; minutes?: number };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; at?: string; minutes?: number; force?: boolean };
   const actions: Record<string, () => Promise<void>> = {
-    start: () => startBooking(id, eventTime(body.at)),
-    finish: () => finishBooking(id, eventTime(body.at)),
+    start: () => startBooking(id, eventTime(body.at), device, body.force === true),
+    finish: () => finishBooking(id, eventTime(body.at), device.id),
     extend: () => extendBooking(id, Number(body.minutes)),
   };
   const run = body.action && Object.hasOwn(actions, body.action) ? actions[body.action] : null;

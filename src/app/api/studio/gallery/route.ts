@@ -1,14 +1,14 @@
 import { q } from "@/lib/db";
 import { newToken } from "@/lib/gallery";
 import { appOrigin } from "@/lib/gdrive";
-import { studioDenied, studioJson } from "@/lib/studioApp";
+import { studioAuth, studioJson } from "@/lib/studioApp";
 
 export const dynamic = "force-dynamic";
 
 /** Link galeri customer (dibuat bila belum ada; link lama tetap dipakai). */
 export async function POST(req: Request) {
-  const denied = await studioDenied(req);
-  if (denied) return denied;
+  const device = await studioAuth(req);
+  if (device instanceof Response) return device;
   const body = (await req.json().catch(() => ({}))) as { customerId?: number };
   const customerId = Number(body.customerId);
   if (!Number.isInteger(customerId)) return studioJson({ error: "Customer tidak valid." }, 400);

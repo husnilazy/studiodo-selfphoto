@@ -1,7 +1,7 @@
 // Skema database STUDIODO Kasir (PostgreSQL / Neon). Idempotent: aman dijalankan berulang.
 // Semua nilai uang disimpan sebagai bigint rupiah (tanpa desimal).
 // NAIKKAN versi ini setiap kali SCHEMA diubah agar database yang sudah ada ikut ter-upgrade.
-export const SCHEMA_VERSION = "2026-12-13.2";
+export const SCHEMA_VERSION = "2026-12-15.1";
 
 export const SCHEMA = `
 create table if not exists users (
@@ -495,4 +495,36 @@ alter table gallery_feedback enable row level security;
 insert into settings (key, value) values
  ('studio', '{"name":"STUDIODO","address":"","phone":"","open":"09:00","close":"21:00","slot":30,"footer":"Terima kasih sudah berfoto di STUDIODO!"}')
 on conflict (key) do nothing;
+
+-- Cabang & komputer studio (aplikasi SELF STUDIODO). Satu token per komputer.
+create table if not exists branches (
+  id serial primary key,
+  name text not null,
+  created_at timestamptz not null default now()
+);
+insert into branches (name) select coalesce((select value->>'name' from settings where key = 'studio'), 'STUDIODO')
+  where not exists (select 1 from branches);
+alter table rooms add column if not exists branch_id int references branches(id);
+update rooms set branch_id = (select min(id) from branches) where branch_id is null;
+create table if not exists studio_devices (
+  id serial primary key,
+  name text not null,
+  branch_id int not null references branches(id),
+  room_id int references rooms(id) on delete set null,
+  token_hash text not null unique,
+  last_seen_at timestamptz,
+  created_at timestamptz not null default now()
+);
+-- Komputer yang sedang memegang sesi sebuah booking, supaya tidak difoto ganda.
+alter table bookings add column if not exists studio_device_id int references studio_devices(id) on delete set null;
+-- Token tunggal versi lama menjadi komputer pertama, jadi PC yang sudah tersambung tidak perlu diatur ulang.
+insert into studio_devices (name, branch_id, token_hash)
+  select 'Komputer studio', (select min(id) from branches), value->>'hash' from settings where key = 'studio_app' and value->>'hash' is not null
+  on conflict (token_hash) do nothing;
+delete from settings where key = 'studio_app';
+alter table branches enable row level security;
+alter table studio_devices enable row level security;
+
+-- Acara (mode acara di aplikasi studio): customer dengan tanggal acara; galerinya untuk tamu.
+alter table customers add column if not exists event_date date;
 `;

@@ -8,6 +8,8 @@ export type GAlbum = { id: number; title: string; date: string | null; pkg: stri
 export type GLink = { title: string; url: string };
 export type Gallery = {
   customer: { id: number; name: string };
+  /** Terisi = galeri acara (dibuka tamu), bukan galeri satu customer. */
+  eventDate: string | null;
   studio: { name: string; phone: string };
   note: string;
   albums: GAlbum[];
@@ -25,7 +27,7 @@ const TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
 /** Customer pemilik token (atau null). Dipakai juga oleh API favorit/ulasan. */
 export async function customerByToken(token: string) {
   if (!TOKEN.test(token)) return null;
-  return one<{ id: number; name: string; gallery_note: string }>("select id, name, gallery_note from customers where gallery_token = $1", [token]);
+  return one<{ id: number; name: string; gallery_note: string; event_date: string | null }>("select id, name, gallery_note, event_date::text as event_date from customers where gallery_token = $1", [token]);
 }
 
 /** Hanya file yang sudah "siap/terkirim" yang tampil di galeri (foto asli yang masih diproses disembunyikan). */
@@ -56,7 +58,7 @@ export async function loadGallery(token: string): Promise<Gallery | null> {
   const exp = rows.map((r) => r.expires_on).filter((x): x is string => !!x).sort()[0] ?? null;
   const s = studioRow?.value ?? {};
   return {
-    customer: { id: c.id, name: c.name }, studio: { name: s.name || "STUDIODO", phone: s.phone || "" }, note: c.gallery_note,
+    customer: { id: c.id, name: c.name }, eventDate: c.event_date, studio: { name: s.name || "STUDIODO", phone: s.phone || "" }, note: c.gallery_note,
     albums: albums.filter((a) => files.some((f) => f.albumId === a.id)), files, links,
     favorites: favs.map((f) => f.file_id), expires: exp, expired: !!exp && exp < todayWIB(), reviewed: (fb?.n ?? 0) > 0,
   };

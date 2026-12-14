@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { getStudio } from "@/lib/data";
 import { fmtDateTime, ROLE_LABEL } from "@/lib/format";
-import { studioAppInfo } from "@/lib/studioApp";
+import { listBranches, listDevices } from "@/lib/studioApp";
 import StudioAppSettings from "./StudioAppSettings";
 import { saveStudio, saveUser } from "@/app/actions/settings";
 import DriveSettings from "./DriveSettings";
@@ -19,7 +19,8 @@ type U = { id: number; name: string; role: string; active: boolean };
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ drive?: string; msg?: string }> }) {
   const sp = await searchParams;
   const me = await requireUser(["owner"]);
-  const [studio, appInfo, users] = await Promise.all([getStudio(), studioAppInfo(), q<U>("select id, name, role, active from users order by active desc, case role when 'owner' then 0 when 'admin' then 1 else 2 end, name")]);
+  const [studio, devices, branches, rooms, users] = await Promise.all([getStudio(), listDevices(), listBranches(),
+    q<{ id: number; name: string; branch_id: number | null }>("select id, name, branch_id from rooms where active order by sort, id"), q<U>("select id, name, role, active from users order by active desc, case role when 'owner' then 0 when 'admin' then 1 else 2 end, name")]);
 
   return (
     <>
@@ -69,7 +70,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </section>
         <OnlineSettings />
         <DriveSettings status={sp.drive} msg={sp.msg} />
-        <StudioAppSettings createdAt={appInfo ? fmtDateTime(appInfo.createdAt) : null} />
+        <StudioAppSettings branches={branches} rooms={rooms}
+          devices={devices.map((d) => ({ id: d.id, name: d.name, branch: d.branch, room: d.room, online: d.online, seen: d.lastSeen ? fmtDateTime(d.lastSeen) : null }))} />
       </div>
     </>
   );

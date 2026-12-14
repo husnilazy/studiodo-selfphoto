@@ -1,3 +1,4 @@
+import { listBranches } from "@/lib/studioApp";
 import Icon from "@/components/Icon";
 import Sheet from "@/components/Sheet";
 import ActionForm from "@/components/ActionForm";
@@ -16,17 +17,18 @@ import { deleteCatalog, saveAddon, savePackage, saveRoom } from "@/app/actions/c
 export const metadata = { title: "Paket & Ruang" };
 
 type Pkg = { images: string[]; image_size: string; image_fit: string; image_x: number; image_y: number; per_person: boolean; bookable_online: boolean; option_label: string; options: string; room_ids: number[]; image_url: string; id: number; name: string; category: string; description: string; includes: string; price: number; duration_min: number; max_people: number; active: boolean; min_people: number; included_people: number; extra_person_price: number; is_group: boolean; badge: string; position: number; is_event: boolean; base_hours: number; extra_hour_price: number; max_hours: number; outputs: string; event_addons: string };
-type Room = { image_url: string; images: string[]; id: number; name: string; color: string; description: string; active: boolean };
+type Room = { image_url: string; images: string[]; id: number; name: string; color: string; description: string; active: boolean; branch_id: number | null };
 type Addon = { id: number; name: string; price: number; active: boolean };
 
 export default async function PaketPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   await requireUser(["owner", "admin"]);
   const storage = storageReady();
   const tab = (await searchParams).tab ?? "paket";
-  const [pkgs, rooms, addons] = await Promise.all([
+  const [pkgs, rooms, addons, branches] = await Promise.all([
     q<Pkg>("select p.*, coalesce((select array_agg(pr.room_id) from package_rooms pr where pr.package_id = p.id), '{}') as room_ids from packages p order by p.active desc, case p.category when 'self_photo' then 0 when 'photobox' then 1 when 'photobooth' then 2 else 3 end, p.position, p.price"),
     q<Room>("select * from rooms order by active desc, sort, id"),
     q<Addon>("select * from addons order by active desc, sort, id"),
+    listBranches(),
   ]);
 
   return (
@@ -56,7 +58,7 @@ export default async function PaketPage({ searchParams }: { searchParams: Promis
         <section>
           <div className="mb-4 flex justify-end">
             <Sheet title="Ruang Baru" trigger={<button className="btn btn-primary"><Icon name="plus" className="size-4" /> Tambah Ruang</button>}>
-              <RoomForm storage={storage} />
+              <RoomForm storage={storage} branches={branches} />
             </Sheet>
           </div>
           {rooms.length === 0 ? <Empty title="Belum ada ruang" hint="Satu ruang = satu set/background yang dipakai bergantian. Jadwal tidak boleh bentrok di ruang yang sama." /> : (
@@ -73,7 +75,7 @@ export default async function PaketPage({ searchParams }: { searchParams: Promis
                       <span className="block truncate text-xs text-muted">{r.description || (r.active ? "Aktif" : "Nonaktif")}</span>
                     </span>
                   </button>}>
-                  <RoomForm room={r} storage={storage} />
+                  <RoomForm room={r} storage={storage} branches={branches} />
                 </Sheet>
               ))}
             </div>
@@ -237,11 +239,18 @@ function PackageForm({ pkg, rooms, storage }: { pkg?: Pkg; rooms: Room[]; storag
   );
 }
 
-function RoomForm({ room, storage }: { room?: Room; storage: boolean }) {
+function RoomForm({ room, storage, branches }: { room?: Room; storage: boolean; branches: { id: number; name: string }[] }) {
   return (
     <>
       <ActionForm action={saveRoom.bind(null, room?.id ?? null)}>
         <Field label="Nama ruang / background"><input name="name" className="input" required defaultValue={room?.name} placeholder="mis. Studio A – Putih Polos" /></Field>
+        {branches.length > 1 && (
+          <Field label="Cabang">
+            <select name="branch_id" className="input" defaultValue={room?.branch_id ?? branches[0].id}>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="Warna penanda di jadwal"><input name="color" type="color" className="input !p-1" defaultValue={room?.color ?? "#1769ff"} /></Field>
         <Field label="Keterangan (tampil di website)"><input name="description" className="input" defaultValue={room?.description} /></Field>
         <MultiImageField label="Foto contoh background (tampil di website)" storage={storage} initial={[room?.image_url ?? "", ...(Array.isArray(room?.images) ? room.images : [])].filter(Boolean)} />

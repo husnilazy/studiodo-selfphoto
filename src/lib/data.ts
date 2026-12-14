@@ -25,12 +25,14 @@ export type BookingListRow = {
   id: number; code: string; start_at: string; end_at: string; status: string; people: number; total: number; paid: number;
   customer_id: number; customer_name: string; customer_phone: string;
   package_name: string | null; room_id: number | null; room_name: string | null; room_color: string | null; source: string; started_at: string | null; finished_at: string | null;
+  studio_device_id: number | null; device_name: string | null;
 };
 
 export async function listBookings(f: { from?: string; to?: string; status?: string; term?: string; customerId?: number; limit?: number; order?: "asc" | "desc" }) {
   const term = (f.term ?? "").trim();
   return q<BookingListRow>(
-    `select b.id, b.code, b.start_at, b.end_at, b.status, b.people, b.total, b.source, b.started_at, b.finished_at,
+    `select b.id, b.code, b.start_at, b.end_at, b.status, b.people, b.total, b.source, b.started_at, b.finished_at, b.studio_device_id,
+            (select d.name from studio_devices d where d.id = b.studio_device_id) as device_name,
             c.id as customer_id, c.name as customer_name, c.phone as customer_phone,
             p.name as package_name, r.id as room_id, r.name as room_name, r.color as room_color,
             coalesce((select sum(case when y.kind = 'refund' then -y.amount else y.amount end)

@@ -4,7 +4,7 @@ export type LiveBooking = {
   id: number; code: string; customer_name: string; customer_phone: string; package_name: string | null;
   room_id: number | null; room_name: string | null; room_color: string | null; people: number;
   start_at: string; end_at: string; started_at: string | null; finished_at: string | null;
-  status: string; total: number; paid: number;
+  status: string; total: number; paid: number; device: string | null;
 };
 export type LiveRoom = { id: number; name: string; color: string };
 export type LivePayload = { serverNow: string; rooms: LiveRoom[]; bookings: LiveBooking[] };

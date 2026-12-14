@@ -152,7 +152,7 @@ function RoomCard({ room, cur, nxt, now }: { room: { id: number; name: string; c
           <Link href={`/booking/${cur.b.id}`} className="block"><p className="truncate text-lg font-bold">{cur.b.customer_name}</p>
             <p className="truncate text-sm text-muted">{cur.b.package_name ?? "Tanpa paket"} · {cur.b.people} orang</p></Link>
           <p className={`font-display tnum mt-4 text-5xl font-semibold tracking-tight ${over ? "text-bad" : warn ? "text-warn" : ""}`}>{fmtClock(remain)}</p>
-          <p className="mt-0.5 text-xs font-semibold text-muted">{over ? "melebihi jadwal" : "sisa waktu"} · {hhmm(w.start)}–{hhmm(w.end)}{manual ? " (mulai manual)" : ""}</p>
+          <p className="mt-0.5 text-xs font-semibold text-muted">{over ? "melebihi jadwal" : "sisa waktu"} · {hhmm(w.start)}–{hhmm(w.end)}{manual ? (cur.b.device ? ` · di ${cur.b.device}` : " (mulai manual)") : ""}</p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-panel2"><div className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${over ? "bg-bad" : warn ? "bg-warn" : "bg-ok"}`} style={{ width: `${over ? 100 : pct}%` }} /></div>
           <div className="mt-4 flex flex-wrap gap-2">
             {!manual && <ActionButton action={startSession.bind(null, cur.b.id)} className="btn btn-sm btn-primary">Mulai sekarang</ActionButton>}

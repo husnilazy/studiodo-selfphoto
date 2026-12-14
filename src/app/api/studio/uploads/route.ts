@@ -1,7 +1,7 @@
 import { q } from "@/lib/db";
 import { resolveFolder } from "@/lib/driveFiles";
 import { appOrigin, createUploadSession, getConfig } from "@/lib/gdrive";
-import { studioDenied, studioJson } from "@/lib/studioApp";
+import { studioAuth, studioJson } from "@/lib/studioApp";
 
 export const dynamic = "force-dynamic";
 
@@ -9,8 +9,8 @@ const MAX_BYTES = 100 * 1024 * 1024;
 
 /** Siapkan folder + sesi upload; aplikasi lalu mengirim foto langsung ke Google Drive. */
 export async function POST(req: Request) {
-  const denied = await studioDenied(req);
-  if (denied) return denied;
+  const device = await studioAuth(req);
+  if (device instanceof Response) return device;
   const body = (await req.json().catch(() => ({}))) as { customerId?: number; bookingId?: number | null; name?: unknown; size?: number };
   const customerId = Number(body.customerId), bookingId = Number(body.bookingId) || null, size = Number(body.size);
   const name = String(body.name ?? "").trim().slice(0, 100);

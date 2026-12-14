@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { loadGallery } from "@/lib/gallery";
+import EventGallery from "./EventGallery";
 import GalleryClient from "./GalleryClient";
 
 export const dynamic = "force-dynamic";
@@ -12,5 +13,5 @@ export default async function GalleryPage({ params }: { params: Promise<{ token:
   const { token } = await params;
   const g = await loadGallery(token);
   if (!g) notFound();
-  return <GalleryClient token={token} g={g} />;
+  return g.eventDate ? <EventGallery token={token} g={g} /> : <GalleryClient token={token} g={g} />;
 }

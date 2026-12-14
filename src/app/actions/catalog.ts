@@ -115,8 +115,9 @@ export async function saveRoom(id: number | null, _p: ActionState, fd: FormData)
     const name = req(str(fd, "name"), "Nama ruang wajib diisi.");
     const color = /^#[0-9a-fA-F]{6}$/.test(str(fd, "color")) ? str(fd, "color") : "#4f4fe8";
     const v = [name, color, str(fd, "description"), bool(fd, "active"), img(fd), JSON.stringify(extraImages(fd))];
-    if (id) await q("update rooms set name=$1, color=$2, description=$3, active=$4, image_url=$5, images=$6::jsonb where id=$7", [...v, id]);
-    else await q("insert into rooms (name, color, description, active, image_url, images) values ($1,$2,$3,$4,$5,$6::jsonb)", v);
+    const branch = int(fd, "branch_id") || null;
+    if (id) await q("update rooms set name=$1, color=$2, description=$3, active=$4, image_url=$5, images=$6::jsonb, branch_id=coalesce($7::int, branch_id) where id=$8", [...v, branch, id]);
+    else await q("insert into rooms (name, color, description, active, image_url, images, branch_id) values ($1,$2,$3,$4,$5,$6::jsonb, coalesce($7::int, (select min(id) from branches)))", [...v, branch]);
     revalidatePath("/paket");
   });
 }
