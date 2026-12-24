@@ -41,7 +41,7 @@ export default async function MemberPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title="Member STUDIODO" subtitle="Pelanggan setia otomatis dapat diskon, dan hadiah di kunjungan tertentu."
-        actions={<Link href="/anggota" target="_blank" className="btn btn-sm"><Icon name="external" className="size-4" /> Lihat halaman member</Link>} />
+        actions={<><Link href="/member/cetak" className="btn btn-sm"><Icon name="printer" className="size-4" /> Cetak kartu (A4)</Link><Link href="/anggota" target="_blank" className="btn btn-sm"><Icon name="external" className="size-4" /> Lihat halaman member</Link></>} />
       <Tabs active={tab} items={[
         { key: "member", label: "Daftar Member", href: "/member?tab=member" },
         { key: "atur", label: "Aturan & Tingkat", href: "/member?tab=atur" },
