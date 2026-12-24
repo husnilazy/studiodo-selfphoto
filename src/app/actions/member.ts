@@ -74,3 +74,12 @@ export async function saveMemberPage(_p: ActionState, fd: FormData) {
     revalidatePath("/anggota");
   });
 }
+
+/** Tandai kartu sudah dicetak (printed = true) atau minta dicetak ulang (false). */
+export async function markCardsPrinted(ids: number[], printed: boolean) {
+  await actionUser(["owner", "admin"]);
+  const list = ids.filter((n) => Number.isInteger(n)).slice(0, 500);
+  if (list.length === 0) return;
+  await q(`update customers set card_printed_at = ${printed ? "now()" : "null"} where id = any($1::int[])`, [list]);
+  revalidatePath("/member/cetak");
+}

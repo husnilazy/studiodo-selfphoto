@@ -308,6 +308,23 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after { tr
   .card-face .mcard { border-radius: 0 !important; box-shadow: none !important; width: 102mm; height: 76mm; aspect-ratio: auto; }
 }
 
+
+/* Cetak batch kartu member di A4 (depan–belakang bergantian) */
+@page batchcards { size: A4 portrait; margin: 0; }
+.sheet-page { width: 210mm; height: 297mm; flex: none; }
+.sheet-zoom { zoom: .42; }
+.batch-cell .mcard { box-shadow: none !important; border-radius: 0 !important; outline: .1mm solid rgba(0,0,0,.12); }
+@media print {
+  body:has(.batch-root) { background: #fff !important; }
+  body:has(.batch-root) aside, body:has(.batch-root) nav { display: none !important; }
+  body:has(.batch-root) .lg\:pl-64 { padding-left: 0 !important; }
+  body:has(.batch-root) main { padding: 0 !important; max-width: none !important; margin: 0 !important; }
+  .batch-print { page: batchcards; display: block !important; }
+  .batch-print .sheet-page { box-shadow: none !important; break-after: page; page-break-after: always; overflow: hidden; }
+  .batch-print > div:last-child .sheet-page:last-child { break-after: auto; page-break-after: auto; }
+  .batch-cell .mcard { outline: none; }
+}
+
 /* Editor foto */
 .editor-checker { background-color: color-mix(in oklab, var(--panel-2) 80%, var(--bg)); background-image: conic-gradient(color-mix(in oklab, var(--fg) 7%, transparent) 25%, transparent 0 50%, color-mix(in oklab, var(--fg) 7%, transparent) 0 75%, transparent 0); background-size: 18px 18px; }
 @media print { .editor-root { display: none !important; } }

@@ -1,7 +1,7 @@
 // Skema database STUDIODO Kasir (PostgreSQL / Neon). Idempotent: aman dijalankan berulang.
 // Semua nilai uang disimpan sebagai bigint rupiah (tanpa desimal).
 // NAIKKAN versi ini setiap kali SCHEMA diubah agar database yang sudah ada ikut ter-upgrade.
-export const SCHEMA_VERSION = "2026-12-15.1";
+export const SCHEMA_VERSION = "2026-12-24.1";
 
 export const SCHEMA = `
 create table if not exists users (
@@ -330,6 +330,7 @@ alter table bookings add column if not exists discount_detail jsonb not null def
 alter table customers add column if not exists is_member boolean not null default false;
 alter table customers add column if not exists member_no text not null default '';
 alter table customers add column if not exists member_since date;
+alter table customers add column if not exists card_printed_at timestamptz;
 
 -- Studio Foto: frame photobooth, desain (feed/carousel/cetak), dan file hasil ekspor
 create table if not exists frames (
